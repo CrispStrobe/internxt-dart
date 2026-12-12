@@ -451,6 +451,57 @@ void main() {
       expect(r['path'], equals('/Foo/bar.txt'));
     });
 
+    test(
+      'an extensionless entry cannot resolve to a file with the same stem',
+      () async {
+        final mock = MockClient(
+          (req) async => http.Response(
+            jsonEncode({
+              'result': [
+                if (req.url.path.endsWith('/folders'))
+                  {'plainName': 'report', 'uuid': 'folder'},
+                if (req.url.path.endsWith('/files'))
+                  {'plainName': 'report', 'type': 'pdf', 'uuid': 'file'},
+                if (req.url.path.endsWith('/files'))
+                  {'plainName': 'notes ', 'type': '', 'uuid': 'notes'},
+              ],
+            }),
+            200,
+          ),
+        );
+        final folder = await resolvePath(
+          _api,
+          _tok,
+          'root',
+          {},
+          {},
+          '/report',
+          client: mock,
+        );
+        final file = await resolvePath(
+          _api,
+          _tok,
+          'root',
+          {},
+          {},
+          '/report.pdf',
+          client: mock,
+        );
+        final spaced = await resolvePath(
+          _api,
+          _tok,
+          'root',
+          {},
+          {},
+          '/notes ',
+          client: mock,
+        );
+        expect(folder['uuid'], 'folder');
+        expect(file['uuid'], 'file');
+        expect(spaced['uuid'], 'notes');
+      },
+    );
+
     test('throws "Path not found" when segment missing', () async {
       final mock = MockClient((req) async =>
           http.Response(jsonEncode({'result': <dynamic>[]}), 200));

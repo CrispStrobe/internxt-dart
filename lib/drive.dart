@@ -591,7 +591,7 @@ Future<Map<String, dynamic>> resolvePath(
   var currentFolderUuid = rootFolderId;
   var resolvedPathStr = '/';
 
-  var cleanPath = path.trim();
+  var cleanPath = path;
   if (cleanPath.startsWith('/')) cleanPath = cleanPath.substring(1);
   if (cleanPath.endsWith('/')) {
     cleanPath = cleanPath.substring(0, cleanPath.length - 1);
@@ -649,9 +649,11 @@ Future<Map<String, dynamic>> resolvePath(
         final fileType = (file['fileType'] ?? '') as String;
         final fullName =
             fileType.isNotEmpty ? '$plainName.$fileType' : plainName;
-        if (plainName == part || fullName == part) {
+        if (fullName == part) {
+          if (foundFile != null || foundFolder != null) {
+            throw StateError('Several Internxt items have the same path: $path');
+          }
           foundFile = file;
-          break;
         }
       }
     }
