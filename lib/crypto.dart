@@ -25,6 +25,8 @@ import 'package:dart_pg/dart_pg.dart';
 import 'package:hex/hex.dart';
 import 'package:pointycastle/export.dart';
 
+import 'src/file_cipher.dart';
+
 // Fixed IV + salt used to AES-256-GCM encrypt the OpenPGP private key in the
 // login payload. These are public constants from the official Internxt CLI
 // (.env.template -> CryptoUtils.getAesInit()); they MUST match for the server
@@ -314,10 +316,7 @@ Uint8List decryptStream(
   final fileKey = generateFileKey(mnemonic, bucketId, index);
   final iv = index.sublist(0, 16);
 
-  final cipher = CTRStreamCipher(AESEngine())
-    ..init(false, ParametersWithIV(KeyParameter(fileKey), iv));
-
-  return cipher.process(encryptedData);
+  return processFileCipher(encryptedData, fileKey, iv);
 }
 
 /// Advance a 16-byte AES-CTR counter (big-endian 128-bit integer) by [blocks],
@@ -357,10 +356,7 @@ Uint8List decryptStreamAt(
   final iv = index.sublist(0, 16);
   final seekedIv = advanceCtrIv(iv, offset ~/ 16);
 
-  final cipher = CTRStreamCipher(AESEngine())
-    ..init(false, ParametersWithIV(KeyParameter(fileKey), seekedIv));
-
-  return cipher.process(encryptedData);
+  return processFileCipher(encryptedData, fileKey, seekedIv);
 }
 
 /// Build an AES-256-CTR stream cipher positioned at a 16-byte-aligned byte
@@ -385,8 +381,7 @@ StreamCipher downloadDecryptor(
   final fileKey = generateFileKey(mnemonic, bucketId, index);
   final iv = index.sublist(0, 16);
   final seekedIv = offset == 0 ? iv : advanceCtrIv(iv, offset ~/ 16);
-  return CTRStreamCipher(AESEngine())
-    ..init(false, ParametersWithIV(KeyParameter(fileKey), seekedIv));
+  return openFileCipher(fileKey, seekedIv);
 }
 
 Map<String, dynamic> encryptStream(
@@ -400,10 +395,7 @@ Map<String, dynamic> encryptStream(
   final fileKey = generateFileKey(mnemonic, bucketId, index);
   final iv = index.sublist(0, 16);
 
-  final cipher = CTRStreamCipher(AESEngine())
-    ..init(true, ParametersWithIV(KeyParameter(fileKey), iv));
-
-  final encryptedData = cipher.process(data);
+  final encryptedData = processFileCipher(data, fileKey, iv);
 
   return {
     'data': encryptedData,

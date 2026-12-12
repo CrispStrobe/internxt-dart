@@ -314,6 +314,13 @@ Here's a list of available commands:
 
 ## 🧭 Project docs
 
+On Linux, file uploads and downloads use OpenSSL's AES-256-CTR when its
+compatible `libcrypto` is available. OpenSSL picks the best backend for the
+CPU. PointyCastle remains available for other platforms and Linux systems
+without a usable OpenSSL library. Set `INTERNXT_DISABLE_NATIVE_AES=1` to force
+PointyCastle. Set `INTERNXT_LIBCRYPTO` to a library path for a custom OpenSSL
+installation. Both paths use the same Internxt file format.
+
   * [`HISTORY.md`](HISTORY.md) — record of audit fixes, bug finds, and the test suite that was built up alongside.
   * [`PLAN.md`](PLAN.md) — known gaps vs. the Python sibling, planned work (notably Phase 4: split the monolith).
   * [`LEARNINGS.md`](LEARNINGS.md) — retrospective lessons from the audit + test build-out.

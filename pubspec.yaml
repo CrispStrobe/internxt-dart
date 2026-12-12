@@ -1,6 +1,6 @@
 name: internxt_client
 description: >-
-  Internxt cloud storage client + CLI for Dart. Pure-Dart port of the
+  Internxt cloud storage client + CLI for Dart. Dart port of the
   Python internxt-cli. Provides login/auth, drive operations
   (list/move/rename/copy/trash), encrypted upload/download with
   resumable batch state, parallel-worker pool, memory-gated
@@ -38,6 +38,7 @@ dependencies:
   shelf_dav: ^1.0.0  # The server
   file: ^7.0.0       # The virtual filesystem interface
   dart_pg: ^2.0.0
+  ffi: ^2.1.0
 
 dev_dependencies:
   test: ^1.24.0

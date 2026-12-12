@@ -32,6 +32,7 @@ import 'api.dart' as inxt_api;
 import 'auth.dart' as inxt_auth;
 import 'cache.dart' as inxt_cache;
 import 'crypto.dart' as inxt_crypto;
+import 'src/file_cipher.dart';
 import 'drive.dart' as inxt_drive;
 import 'upload.dart' as inxt_upload; // runBoundedPool + MemoryGate (Step B)
 import 'utils.dart' as inxt_utils;
@@ -237,16 +238,20 @@ Future<void> _sequentialStreamToFile(
     }
     final cipher =
         inxt_crypto.downloadDecryptor(mnemonic, bucketId, fileIndexHex);
-    final raf = await file.open(mode: io.FileMode.write);
     try {
-      await for (final chunk in response.stream) {
-        final bytes = chunk is Uint8List ? chunk : Uint8List.fromList(chunk);
-        final plain = cipher.process(bytes);
-        raf.writeFromSync(plain);
+      final raf = await file.open(mode: io.FileMode.write);
+      try {
+        await for (final chunk in response.stream) {
+          final bytes = chunk is Uint8List ? chunk : Uint8List.fromList(chunk);
+          final plain = cipher.process(bytes);
+          raf.writeFromSync(plain);
+        }
+        raf.truncateSync(fileSize); // defensive: AES-CTR adds no padding
+      } finally {
+        await raf.close();
       }
-      raf.truncateSync(fileSize); // defensive: AES-CTR adds no padding
     } finally {
-      await raf.close();
+      closeFileCipher(cipher);
     }
   } finally {
     client.close();
