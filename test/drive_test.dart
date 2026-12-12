@@ -26,6 +26,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
+import 'package:internxt_client/api.dart' show ApiException;
 import 'package:internxt_client/cache.dart';
 import 'package:internxt_client/drive.dart';
 
@@ -235,6 +236,20 @@ void main() {
   });
 
   group('deletePermanently', () {
+    test('a gateway failure sends the destructive request only once', () async {
+      var calls = 0;
+      final mock = MockClient((req) async {
+        calls++;
+        expect(req.followRedirects, isFalse);
+        return http.Response('', 503);
+      });
+      await expectLater(
+        deletePermanently(_api, _tok, 'uuid-d', 'file', client: mock),
+        throwsA(isA<ApiException>()),
+      );
+      expect(calls, 1);
+    });
+
     test('DELETEs /storage/trash with items array', () async {
       final mock = _routingMock([
         (
@@ -450,6 +465,57 @@ void main() {
       expect(r['uuid'], equals('bar-uuid'));
       expect(r['path'], equals('/Foo/bar.txt'));
     });
+
+    test(
+      'an extensionless entry cannot resolve to a file with the same stem',
+      () async {
+        final mock = MockClient(
+          (req) async => http.Response(
+            jsonEncode({
+              'result': [
+                if (req.url.path.endsWith('/folders'))
+                  {'plainName': 'report', 'uuid': 'folder'},
+                if (req.url.path.endsWith('/files'))
+                  {'plainName': 'report', 'type': 'pdf', 'uuid': 'file'},
+                if (req.url.path.endsWith('/files'))
+                  {'plainName': 'notes ', 'type': '', 'uuid': 'notes'},
+              ],
+            }),
+            200,
+          ),
+        );
+        final folder = await resolvePath(
+          _api,
+          _tok,
+          'root',
+          {},
+          {},
+          '/report',
+          client: mock,
+        );
+        final file = await resolvePath(
+          _api,
+          _tok,
+          'root',
+          {},
+          {},
+          '/report.pdf',
+          client: mock,
+        );
+        final spaced = await resolvePath(
+          _api,
+          _tok,
+          'root',
+          {},
+          {},
+          '/notes ',
+          client: mock,
+        );
+        expect(folder['uuid'], 'folder');
+        expect(file['uuid'], 'file');
+        expect(spaced['uuid'], 'notes');
+      },
+    );
 
     test('throws "Path not found" when segment missing', () async {
       final mock = MockClient((req) async =>
