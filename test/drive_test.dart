@@ -89,6 +89,24 @@ void main() {
         ['/Projects/Root/report.pdf', '/Projects/Root/report draft.pdf']);
     expect(ancestorsRead, 1);
   });
+  test('UUID move sends one PATCH even when the gateway fails', () async {
+    var sent = 0;
+    final client = MockClient((req) async {
+      sent++;
+      expect(req.method, 'PATCH');
+      expect(req.url.path, '/files/source-id');
+      expect(req.followRedirects, isFalse);
+      expect(jsonDecode(req.body), {'destinationFolder': 'target-id'});
+      return http.Response('gateway error', 502);
+    });
+    await expectLater(
+      moveIntoFolderOnce(_api, _tok, 'source-id', 'target-id',
+          folder: false, client: client),
+      throwsA(isA<ApiException>()),
+    );
+    expect(sent, 1);
+  });
+
   test('detailed file listing preserves encrypted thumbnail metadata',
       () async {
     const thumbnail = {
