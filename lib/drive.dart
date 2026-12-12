@@ -254,6 +254,55 @@ Future<void> deletePermanently(
   }
 }
 
+/// Move an item with already resolved IDs. There are no directory lookups.
+/// Do not retry an uncertain reply. Refresh both listings and reconcile by ID.
+Future<void> moveIntoFolderOnce(
+  String driveApiUrl,
+  String bearerToken,
+  String uuid,
+  String destinationFolderUuid, {
+  required bool folder,
+  http.Client? client,
+}) async {
+  if (uuid.isEmpty ||
+      uuid == '.' ||
+      uuid == '..' ||
+      destinationFolderUuid.isEmpty ||
+      bearerToken.isEmpty) {
+    throw ArgumentError('An authenticated move requires both item IDs.');
+  }
+  final endpoint = Uri.parse(driveApiUrl);
+  final url = endpoint.replace(pathSegments: [
+    ...endpoint.pathSegments.where((part) => part.isNotEmpty),
+    folder ? 'folders' : 'files',
+    uuid,
+  ]);
+  final request = http.Request('PATCH', url)
+    ..followRedirects = false
+    ..headers.addAll({
+      'Authorization': 'Bearer $bearerToken',
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'internxt-client': 'cli',
+      'User-Agent': 'InternxtCLI/1.0.0 (Dart)',
+    })
+    ..body = jsonEncode({'destinationFolder': destinationFolderUuid});
+  const timeout = Duration(seconds: 30);
+  final transport = client ?? http.Client();
+  try {
+    final response = await transport.send(request).timeout(timeout);
+    await response.stream.timeout(timeout).drain<void>();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw inxt_api.ApiException(
+        response.statusCode,
+        'Internxt move outcome was not confirmed.',
+      );
+    }
+  } finally {
+    if (client == null) transport.close();
+  }
+}
+
 /// Restore an item from trash to a destination folder. Invalidates
 /// the destination folder's listing cache so the next list call
 /// surfaces the restored item.
