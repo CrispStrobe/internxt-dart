@@ -543,6 +543,7 @@ Future<List<Map<String, dynamic>>> listFolderFiles(
             : int.tryParse(file['size'].toString()) ?? 0,
         'bucket': file['bucket'],
         'fileId': file['fileId'],
+        if (file['thumbnails'] is List) 'thumbnails': file['thumbnails'],
         'createdAt': file['createdAt'],
         'updatedAt': file['updatedAt'],
         'creationTime': file['creationTime'],

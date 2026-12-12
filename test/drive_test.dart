@@ -56,6 +56,30 @@ MockClient _routingMock(
 }
 
 void main() {
+  test('detailed file listing preserves encrypted thumbnail metadata',
+      () async {
+    const thumbnail = {
+      'bucket_id': 'bucket',
+      'bucket_file': 'thumbnail',
+      'size': 42,
+    };
+    final client = MockClient((_) async => http.Response(
+        jsonEncode({
+          'result': [
+            {
+              'uuid': 'photo',
+              'plainName': 'photo',
+              'type': 'jpg',
+              'thumbnails': [thumbnail],
+            }
+          ]
+        }),
+        200));
+    final files = await listFolderFiles(_api, _tok, {}, 'folder',
+        detailed: true, client: client);
+    expect(files.single['thumbnails'], [thumbnail]);
+  });
+
   group('moveFile (Phase 6.a drive coverage)', () {
     test('PATCHes /files/{uuid} with destinationFolder; clears parent first',
         () async {
