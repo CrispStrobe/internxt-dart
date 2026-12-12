@@ -225,20 +225,21 @@ Future<void> deletePermanently(
   String type, {
   http.Client? client,
 }) async {
-  final request = http.Request('DELETE', Uri.parse('$driveApiUrl/storage/trash'))
-    ..followRedirects = false
-    ..headers.addAll({
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      'internxt-client': 'cli',
-      'User-Agent': 'InternxtCLI/1.0.0 (Dart)',
-      if (bearerToken != null) 'Authorization': 'Bearer $bearerToken',
-    })
-    ..body = jsonEncode({
-      'items': [
-        {'uuid': uuid, 'type': type}
-      ]
-    });
+  final request =
+      http.Request('DELETE', Uri.parse('$driveApiUrl/storage/trash'))
+        ..followRedirects = false
+        ..headers.addAll({
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'internxt-client': 'cli',
+          'User-Agent': 'InternxtCLI/1.0.0 (Dart)',
+          if (bearerToken != null) 'Authorization': 'Bearer $bearerToken',
+        })
+        ..body = jsonEncode({
+          'items': [
+            {'uuid': uuid, 'type': type}
+          ]
+        });
   final transport = client ?? http.Client();
   try {
     final response = await transport.send(request);
@@ -668,7 +669,8 @@ Future<Map<String, dynamic>> resolvePath(
             fileType.isNotEmpty ? '$plainName.$fileType' : plainName;
         if (fullName == part) {
           if (foundFile != null || foundFolder != null) {
-            throw StateError('Several Internxt items have the same path: $path');
+            throw StateError(
+                'Several Internxt items have the same path: $path');
           }
           foundFile = file;
         }
