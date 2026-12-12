@@ -26,6 +26,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:test/test.dart';
 
+import 'package:internxt_client/api.dart' show ApiException;
 import 'package:internxt_client/cache.dart';
 import 'package:internxt_client/drive.dart';
 
@@ -235,6 +236,20 @@ void main() {
   });
 
   group('deletePermanently', () {
+    test('a gateway failure sends the destructive request only once', () async {
+      var calls = 0;
+      final mock = MockClient((req) async {
+        calls++;
+        expect(req.followRedirects, isFalse);
+        return http.Response('', 503);
+      });
+      await expectLater(
+        deletePermanently(_api, _tok, 'uuid-d', 'file', client: mock),
+        throwsA(isA<ApiException>()),
+      );
+      expect(calls, 1);
+    });
+
     test('DELETEs /storage/trash with items array', () async {
       final mock = _routingMock([
         (

@@ -225,17 +225,33 @@ Future<void> deletePermanently(
   String type, {
   http.Client? client,
 }) async {
-  await inxt_api.makeRequest(
-    'DELETE',
-    Uri.parse('$driveApiUrl/storage/trash'),
-    bearerToken: bearerToken,
-    body: json.encode({
+  final request = http.Request('DELETE', Uri.parse('$driveApiUrl/storage/trash'))
+    ..followRedirects = false
+    ..headers.addAll({
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'internxt-client': 'cli',
+      'User-Agent': 'InternxtCLI/1.0.0 (Dart)',
+      if (bearerToken != null) 'Authorization': 'Bearer $bearerToken',
+    })
+    ..body = jsonEncode({
       'items': [
         {'uuid': uuid, 'type': type}
       ]
-    }),
-    client: client,
-  );
+    });
+  final transport = client ?? http.Client();
+  try {
+    final response = await transport.send(request);
+    await response.stream.drain<void>();
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw inxt_api.ApiException(
+        response.statusCode,
+        'Permanent deletion was not confirmed.',
+      );
+    }
+  } finally {
+    if (client == null) transport.close();
+  }
 }
 
 /// Restore an item from trash to a destination folder. Invalidates
