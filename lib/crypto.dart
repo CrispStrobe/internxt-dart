@@ -27,6 +27,8 @@ import 'package:pointycastle/export.dart';
 
 import 'src/file_cipher.dart';
 
+export 'src/file_cipher.dart' show closeFileCipher;
+
 // Fixed IV + salt used to AES-256-GCM encrypt the OpenPGP private key in the
 // login payload. These are public constants from the official Internxt CLI
 // (.env.template -> CryptoUtils.getAesInit()); they MUST match for the server
@@ -366,8 +368,8 @@ Uint8List decryptStreamAt(
 /// of the whole range). Used by the streaming-to-disk download path so peak
 /// memory stays bounded by the chunk size, not the file size.
 ///
-/// [offset] MUST be a multiple of 16 (the AES block size). Returns a configured
-/// pointycastle [StreamCipher].
+/// [offset] must be a multiple of 16 (the AES block size). Call
+/// [closeFileCipher] when finished to release any native context.
 StreamCipher downloadDecryptor(
   String mnemonic,
   String bucketId,
