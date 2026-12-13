@@ -635,7 +635,7 @@ Future<Map<String, dynamic>> resolvePath(
     final part = pathParts[i];
     final isLastPart = (i == pathParts.length - 1);
 
-    final folders = await listFolders(
+    final folderRead = listFolders(
       driveApiUrl,
       bearerToken,
       folderCache,
@@ -643,6 +643,19 @@ Future<Map<String, dynamic>> resolvePath(
       detailed: true,
       client: client,
     );
+    final [folders, files] = isLastPart
+        ? await Future.wait([
+            folderRead,
+            listFolderFiles(
+              driveApiUrl,
+              bearerToken,
+              fileCache,
+              currentFolderUuid,
+              detailed: true,
+              client: client,
+            ),
+          ])
+        : [await folderRead, const <Map<String, dynamic>>[]];
 
     Map<String, dynamic>? foundFolder;
     for (var folder in folders) {
@@ -654,14 +667,6 @@ Future<Map<String, dynamic>> resolvePath(
 
     Map<String, dynamic>? foundFile;
     if (isLastPart) {
-      final files = await listFolderFiles(
-        driveApiUrl,
-        bearerToken,
-        fileCache,
-        currentFolderUuid,
-        detailed: true,
-        client: client,
-      );
       for (var file in files) {
         final plainName = (file['name'] ?? '') as String;
         final fileType = (file['fileType'] ?? '') as String;
@@ -917,8 +922,10 @@ Future<String> buildFullPath(
   String? bearerToken,
   String? rootFolderId,
   Map<String, dynamic> item,
-  String? parentUuid,
-) async {
+  String? parentUuid, {
+  Map<String, Future<String>>? parentPaths,
+  http.Client? client,
+}) async {
   var itemName = (item['plainName'] ?? 'Unknown') as String;
   if (item['itemType'] == 'file' &&
       item['type'] != null &&
@@ -931,14 +938,25 @@ Future<String> buildFullPath(
   }
 
   try {
-    final ancestors =
-        await inxt_api.getFolderAncestors(driveApiUrl, bearerToken, parentUuid);
-    final pathParts = ancestors
-        .map((ancestor) => ancestor['plainName'] as String?)
-        .where((name) => name != null && name.toLowerCase() != 'root')
-        .toList();
-    final parentPath = '/${pathParts.join('/')}';
-    return '${parentPath.replaceAll('//', '/')}/$itemName';
+    Future<String> loadParent() async {
+      final ancestors = await inxt_api.getFolderAncestors(
+        driveApiUrl,
+        bearerToken,
+        parentUuid,
+        client: client,
+      );
+      final pathParts = ancestors.reversed
+          .where((ancestor) => ancestor['uuid'] != rootFolderId)
+          .map((ancestor) => ancestor['plainName'] as String?)
+          .whereType<String>()
+          .where((name) => name.isNotEmpty);
+      return pathParts.map((name) => '/$name').join();
+    }
+
+    final parentPath =
+        await (parentPaths?.putIfAbsent(parentUuid, loadParent) ??
+            loadParent());
+    return '$parentPath/$itemName';
   } catch (_) {
     return '/?/$itemName';
   }
@@ -958,12 +976,14 @@ Future<Map<String, List<Map<String, dynamic>>>> search(
   String query, {
   bool detailed = false,
   inxt_api.SearchFilters filters = const inxt_api.SearchFilters(),
+  http.Client? client,
 }) async {
   final results = await inxt_api.searchFiles(driveApiUrl, bearerToken, query,
-      filters: filters);
+      filters: filters, client: client);
 
   final folders = <Map<String, dynamic>>[];
   final files = <Map<String, dynamic>>[];
+  final parentPaths = <String, Future<String>>{};
 
   for (var item in results) {
     final isFolder = item['itemType'] == 'folder';
@@ -981,15 +1001,19 @@ Future<Map<String, List<Map<String, dynamic>>>> search(
         String? parentUuid;
         if (isFolder) {
           metadata = await inxt_api.getFolderMetadata(
-              driveApiUrl, bearerToken, itemMap['uuid'] as String);
+              driveApiUrl, bearerToken, itemMap['uuid'] as String,
+              client: client);
           parentUuid = metadata['parentUuid'] as String?;
         } else {
           metadata = await inxt_api.getFileMetadata(
-              driveApiUrl, bearerToken, itemMap['uuid'] as String);
+              driveApiUrl, bearerToken, itemMap['uuid'] as String,
+              client: client);
           parentUuid = metadata['folderUuid'] as String?;
+          itemMap['type'] ??= metadata['type'];
         }
         itemMap['fullPath'] = await buildFullPath(
-            driveApiUrl, bearerToken, rootFolderId, itemMap, parentUuid);
+            driveApiUrl, bearerToken, rootFolderId, itemMap, parentUuid,
+            parentPaths: parentPaths, client: client);
         itemMap['metadata'] = metadata;
       } catch (e) {
         itemMap['fullPath'] = '/?/${itemMap['name']}';

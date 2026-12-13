@@ -1,6 +1,10 @@
 # Changelog
 
-## Unreleased — search and timestamps follow the current API
+## 0.2.4
+
+- Read the final folder and file listings concurrently when resolving a path.
+- Reuse parent lookups in detailed search and return paths in root-to-leaf order.
+- Use optional OpenSSL AES-CTR acceleration for file transfers.
 
 - `searchFiles` now uses `POST /fuzzy/{search}` with a JSON body, as the
   current server (`FuzzySearchController`) and `@internxt/sdk`

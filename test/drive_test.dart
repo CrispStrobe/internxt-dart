@@ -16,7 +16,7 @@
 //   - getTrashContent: pin the dual-call shape + best-effort fault
 //     tolerance.
 //
-// Out of scope: createFolderRecursive, search, findFiles, printTree,
+// Out of scope: createFolderRecursive, findFiles, printTree,
 // listFolderWithPaths — these are higher-level orchestrators with
 // branching that's better exercised by the live suite.
 
@@ -56,6 +56,39 @@ MockClient _routingMock(
 }
 
 void main() {
+  test('detailed search shares parent lookup and preserves root-to-leaf paths',
+      () async {
+    var ancestorsRead = 0;
+    final client = MockClient((request) async {
+      final path = request.url.path;
+      final Object data;
+      if (path == '/fuzzy/report') {
+        expect(request.method, 'POST');
+        data = {
+          'data': [
+            {'itemId': 'one', 'itemType': 'file', 'name': 'report'},
+            {'itemId': 'two', 'itemType': 'file', 'name': 'report draft'},
+          ],
+        };
+      } else if (path == '/folders/inner/ancestors') {
+        ancestorsRead++;
+        data = [
+          {'uuid': 'inner', 'plainName': 'Root'},
+          {'uuid': 'outer', 'plainName': 'Projects'},
+          {'uuid': 'root-id', 'plainName': 'Storage'},
+        ];
+      } else {
+        expect(path, anyOf('/files/one/meta', '/files/two/meta'));
+        data = {'folderUuid': 'inner', 'type': 'pdf'};
+      }
+      return http.Response(jsonEncode(data), 200);
+    });
+    final results = await search(_api, _tok, 'root-id', 'report',
+        detailed: true, client: client);
+    expect(results['files']!.map((item) => item['fullPath']),
+        ['/Projects/Root/report.pdf', '/Projects/Root/report draft.pdf']);
+    expect(ancestorsRead, 1);
+  });
   test('detailed file listing preserves encrypted thumbnail metadata',
       () async {
     const thumbnail = {
