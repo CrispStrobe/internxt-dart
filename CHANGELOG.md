@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.5
+
+- Include the one-request UUID move API used by CrispCloud.
+
 ## 0.2.4
 
 - Read the final folder and file listings concurrently when resolving a path.
